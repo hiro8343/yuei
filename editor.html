@@ -1,0 +1,749 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>サイト文字修正ツール</title>
+<style>
+  :root {
+    --bg: #fff8f1; --card: #ffffff; --ink: #3b302a; --sub: #8a7a70;
+    --accent: #e2725a; --accent-soft: #fde5dc; --ok: #4f9a7f; --ok-soft: #dff3ea; --line: #f0e2d6;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html, body { height: 100%; }
+  body { margin: 0; background: var(--bg); color: var(--ink); display: flex; flex-direction: column;
+    font-family: "BIZ UDPGothic", "Yu Gothic UI", "Meiryo", "Hiragino Maru Gothic ProN", sans-serif; }
+  button, .btn { font: inherit; font-size: 15px; border: none; border-radius: 999px; padding: 10px 20px;
+    cursor: pointer; background: var(--accent-soft); color: var(--ink); text-decoration: none; display: inline-block; white-space: nowrap; }
+  button:hover, .btn:hover { filter: brightness(.95); }
+  button:disabled { opacity: .45; cursor: default; filter: none; }
+  .primary { background: var(--accent); color: #fff; }
+  .ok { background: var(--ok); color: #fff; }
+  .big { font-size: 18px; padding: 14px 30px; }
+  input[type=password], input[type=text] { font: inherit; font-size: 15px; padding: 10px 12px; width: 100%;
+    border: 2px solid var(--line); border-radius: 12px; }
+
+  #bar { display: flex; align-items: center; gap: 10px; padding: 10px 16px; background: #fff;
+    border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+  #bar .title { font-weight: bold; margin-right: 6px; }
+  #bar .spacer { flex: 1; }
+  .mode { display: inline-flex; background: #f6ede6; border-radius: 999px; padding: 3px; }
+  .mode button { background: transparent; padding: 7px 16px; font-size: 14px; }
+  .mode button.on { background: var(--ink); color: #fff; }
+  #count { font-weight: bold; }
+  #helpline { padding: 7px 16px; background: var(--ok-soft); font-size: 14px; }
+  #helpline.use { background: #fff1c9; }
+
+  #start { flex: 1; display: flex; align-items: center; justify-content: center; padding: 20px; }
+  #start .box { background: #fff; padding: 36px 44px; border-radius: 24px; text-align: center;
+    box-shadow: 0 4px 20px rgba(120, 80, 50, .08); max-width: 560px; }
+  #start h1 { margin: 0 0 8px; font-size: 26px; }
+  #start p { color: var(--sub); line-height: 1.8; }
+  #start select { font: inherit; font-size: 15px; padding: 8px 12px; border-radius: 10px; border: 1px solid var(--line); margin-bottom: 14px; }
+  #start .or { margin: 14px 0 8px; color: var(--sub); font-size: 14px; }
+  #startMsg { color: var(--accent); min-height: 1.5em; }
+
+  #stage { flex: 1; position: relative; }
+  #frame { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: #fff; }
+  #loadingCover { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+    background: rgba(255, 248, 241, .92); font-size: 18px; color: var(--sub); }
+
+  #veil { position: fixed; inset: 0; background: rgba(40, 30, 25, .35); display: flex; align-items: center; justify-content: center; z-index: 20; }
+  .dialog { background: #fff; border-radius: 20px; padding: 22px 24px; width: min(640px, 92vw); max-height: 86vh; overflow: auto;
+    box-shadow: 0 10px 40px rgba(0, 0, 0, .2); }
+  .dialog h2 { margin: 0 0 10px; font-size: 18px; }
+  .dialog textarea { width: 100%; font: inherit; font-size: 17px; line-height: 1.7; padding: 12px 14px; min-height: 90px;
+    border: 2px solid var(--line); border-radius: 12px; resize: vertical; }
+  .dialog textarea:focus, input:focus { outline: none; border-color: var(--accent); }
+  .dialog .orig { font-size: 13px; color: var(--sub); margin-top: 8px; white-space: pre-wrap; }
+  .dialog .actions { display: flex; gap: 10px; margin-top: 16px; flex-wrap: wrap; align-items: center; }
+  .dialog .actions .spacer { flex: 1; }
+  .dialog .note { font-size: 14px; color: var(--sub); line-height: 1.8; margin: 8px 0 0; }
+  .dialog .err { color: #c0392b; font-size: 14px; margin-top: 8px; white-space: pre-wrap; }
+  .change { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; margin-bottom: 8px; display: flex; gap: 10px; align-items: flex-start; }
+  .change .txt { flex: 1; font-size: 14px; line-height: 1.6; }
+  .change .from { color: var(--sub); text-decoration: line-through; }
+  .change .to { color: var(--ok); font-weight: bold; }
+  .change button { font-size: 13px; padding: 6px 12px; }
+  ol.steps { line-height: 2; padding-left: 1.4em; margin: 8px 0; font-size: 15px; }
+  .toast { position: fixed; top: 70px; left: 50%; transform: translateX(-50%); background: var(--ink); color: #fff;
+    padding: 10px 22px; border-radius: 999px; font-size: 15px; opacity: 0; transition: opacity .3s; pointer-events: none; z-index: 30; }
+  .toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+
+<div id="bar" hidden>
+  <span class="title">🌈 <span id="pageName"></span></span>
+  <div class="mode">
+    <button id="modeEdit" class="on">✏️ 文字を直す</button>
+    <button id="modeUse">👆 ページを操作</button>
+  </div>
+  <span class="spacer"></span>
+  <span id="count">変更 0 件</span>
+  <button id="btnList" disabled>変更したところ</button>
+  <button id="btnSave" class="ok" disabled>🚀 保存・公開</button>
+  <button id="btnSettings" title="公開の設定">⚙️</button>
+  <button id="btnReopen" title="ほかのページを開く">📂</button>
+</div>
+<div id="helpline" hidden></div>
+
+<div id="start">
+  <div class="box">
+    <h1>🌈 サイト文字修正ツール</h1>
+    <p>サイトがそのままの見た目で開きます。<br>直したい文字を<b>クリックするだけ</b>で書き換えられます＾＾</p>
+    <div><select id="pageSel"><option value="worldfamily.html">worldfamily.html</option></select></div>
+    <button class="primary big" id="btnGithub">サイトを開く</button>
+    <div class="or">または</div>
+    <button id="btnOpen">PCにあるファイルを開く</button>
+    <input type="file" id="fileInput" accept=".html,.htm" hidden>
+    <p id="startMsg"></p>
+  </div>
+</div>
+
+<div id="stage" hidden>
+  <iframe id="frame" title="ページ"></iframe>
+  <div id="loadingCover">ページを表示しています…</div>
+</div>
+
+<div id="veil" hidden><div class="dialog" id="dialog"></div></div>
+<div class="toast" id="toast"></div>
+
+<script>
+'use strict';
+const REPO = 'hiro8343/yuei';
+const BRANCH = 'main';
+const SITE = 'https://yuei.page/';
+const UPLOAD_URL = `https://github.com/${REPO}/upload/${BRANCH}`;
+const TOKEN_KEY = 'yuei-editor-token';
+
+let doc = null;        // { full, name, bundled, tplStart, tplEnd, html, fromGithub, baseSha }
+let items = [];
+let fileHandle = null;
+let frameUrl = null;
+let editMode = true;
+let saved = true;
+
+const $ = (id) => document.getElementById(id);
+function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('show'), 2800); }
+const norm = (s) => s.replace(/\s+/g, ' ').trim();
+function esc(s) { return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+const getToken = () => { try { return localStorage.getItem(TOKEN_KEY) || ''; } catch (e) { return ''; } };
+const setToken = (t) => { try { t ? localStorage.setItem(TOKEN_KEY, t) : localStorage.removeItem(TOKEN_KEY); } catch (e) {} };
+
+/* ================= GitHub helpers ================= */
+async function gh(path, opts = {}) {
+  const headers = Object.assign({ Accept: 'application/vnd.github+json' }, opts.headers || {});
+  const tok = getToken();
+  if (tok) headers.Authorization = 'Bearer ' + tok;
+  const res = await fetch('https://api.github.com' + path, Object.assign({}, opts, { headers, cache: 'no-store' }));
+  if (!res.ok) {
+    let msg = ''; try { msg = (await res.json()).message; } catch (e) {}
+    const err = new Error(res.status + ' ' + msg); err.status = res.status; throw err;
+  }
+  return res;
+}
+function bytesToBase64(bytes) {
+  let bin = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+  return btoa(bin);
+}
+async function gitBlobSha(text) {
+  const body = new TextEncoder().encode(text);
+  const head = new TextEncoder().encode('blob ' + body.length + '\0');
+  const all = new Uint8Array(head.length + body.length); all.set(head); all.set(body, head.length);
+  const h = new Uint8Array(await crypto.subtle.digest('SHA-1', all));
+  return [...h].map(b => b.toString(16).padStart(2, '0')).join('');
+}
+async function remoteFileSha(name) {
+  const res = await gh(`/repos/${REPO}/contents/${encodeURIComponent(name)}?ref=${BRANCH}`, { headers: { Accept: 'application/vnd.github.object' } });
+  return (await res.json()).sha;
+}
+
+/* ================= open a page ================= */
+(async function loadPageList() {
+  try {
+    const files = (await (await gh(`/repos/${REPO}/contents?ref=${BRANCH}`)).json())
+      .filter(f => f.type === 'file' && /\.html?$/i.test(f.name) && f.name !== 'editor.html');
+    if (!files.length) return;
+    const sel = $('pageSel'); sel.innerHTML = '';
+    for (const f of files) {
+      const o = document.createElement('option');
+      o.value = o.textContent = f.name;
+      if (f.name === 'worldfamily.html') o.selected = true;
+      sel.appendChild(o);
+    }
+  } catch (e) {}
+})();
+
+$('btnGithub').onclick = async () => {
+  const name = $('pageSel').value;
+  $('startMsg').textContent = '読み込み中…（少し時間がかかります）';
+  try {
+    let text = null;
+    try { text = await (await gh(`/repos/${REPO}/contents/${encodeURIComponent(name)}?ref=${BRANCH}`, { headers: { Accept: 'application/vnd.github.raw' } })).text(); }
+    catch (e) {}
+    if (text == null) {
+      const r = await fetch(`https://raw.githubusercontent.com/${REPO}/${BRANCH}/${encodeURIComponent(name)}?t=${Date.now()}`, { cache: 'no-store' });
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      text = await r.text();
+    }
+    fileHandle = null;
+    openDoc(text, name, true);
+  } catch (e) {
+    $('startMsg').textContent = '読み込めませんでした（' + e.message + '）。ネットにつながっているか確認してね。';
+  }
+};
+$('btnOpen').onclick = async () => {
+  if (window.showOpenFilePicker) {
+    try {
+      const [h] = await showOpenFilePicker({ types: [{ description: 'HTML', accept: { 'text/html': ['.html', '.htm'] } }] });
+      const f = await h.getFile();
+      fileHandle = h;
+      openDoc(await f.text(), f.name, false);
+    } catch (e) {}
+  } else $('fileInput').click();
+};
+$('fileInput').onchange = async (e) => {
+  const f = e.target.files[0]; if (!f) return;
+  fileHandle = null; openDoc(await f.text(), f.name, false);
+};
+document.addEventListener('dragover', (e) => e.preventDefault());
+document.addEventListener('drop', async (e) => {
+  e.preventDefault();
+  const f = e.dataTransfer.files[0]; if (!f) return;
+  if (!saved && !confirm('保存していない変更があります。破棄して開き直しますか？')) return;
+  fileHandle = null;
+  try { const it = e.dataTransfer.items[0]; if (it.getAsFileSystemHandle) fileHandle = await it.getAsFileSystemHandle(); } catch (err) {}
+  openDoc(await f.text(), f.name, false);
+});
+$('btnReopen').onclick = () => {
+  if (!saved && !confirm('保存していない変更があります。破棄してほかのページを開きますか？')) return;
+  saved = true;
+  $('bar').hidden = $('helpline').hidden = $('stage').hidden = true;
+  $('start').hidden = false; $('startMsg').textContent = '';
+};
+window.addEventListener('beforeunload', (e) => { if (!saved) { e.preventDefault(); e.returnValue = ''; } });
+
+function parseDoc(full) {
+  const d = { full, bundled: false };
+  const m = /<script type="__bundler\/template"[^>]*>([\s\S]*?)<\/script>/.exec(full);
+  if (m) {
+    const innerStart = m.index + m[0].indexOf('>') + 1;
+    const inner = m[1];
+    d.html = JSON.parse(inner.trim());
+    d.bundled = true;
+    d.tplStart = innerStart + inner.match(/^\s*/)[0].length;
+    d.tplEnd = innerStart + inner.length - inner.match(/\s*$/)[0].length;
+  } else d.html = full;
+  return d;
+}
+
+function openDoc(full, name, fromGithub) {
+  full = full.replace(/^\uFEFF/, '');
+  let d;
+  try { d = parseDoc(full); } catch (e) { alert('ページの中身をうまく読めませんでした：' + e.message); return; }
+  d.name = name; d.fromGithub = fromGithub;
+  d.baseSha = null;
+  gitBlobSha(full).then(s => { d.baseSha = s; });
+  doc = d;
+  items = extract(d.html);
+  saved = true;
+  $('pageName').textContent = name;
+  $('start').hidden = true;
+  $('bar').hidden = $('stage').hidden = false;
+  setMode(true);
+  updateCount();
+  showFrame(full);
+}
+
+/* ================= page preview with click-to-edit ================= */
+// Runs inside the page preview; talks to the tool only through postMessage.
+function frameAgent() {
+  let editing = true;
+  const nodes = [];
+  let hoverEl = null;
+  const style = document.createElement('style');
+  style.textContent = '.__tfx-hover{outline:2px dashed #e2725a !important;outline-offset:2px;cursor:text !important}' +
+    '.__tfx-done{outline:2px solid #4f9a7f !important;outline-offset:2px;background:rgba(79,154,127,.10) !important}';
+  function ensureStyle() { if (!style.isConnected) (document.head || document.documentElement).appendChild(style); }
+  const norm = (s) => s.replace(/\s+/g, ' ').trim();
+  const skip = (t) => { const pe = t.parentElement; return !pe || /^(SCRIPT|STYLE|NOSCRIPT)$/.test(pe.tagName); };
+
+  function textNodeAt(x, y, target) {
+    let n = null;
+    if (document.caretRangeFromPoint) { const r = document.caretRangeFromPoint(x, y); if (r) n = r.startContainer; }
+    if (n && n.nodeType === 3 && norm(n.data) && !skip(n) && target.contains(n)) return n;
+    const w = document.createTreeWalker(target, NodeFilter.SHOW_TEXT);
+    let best = null;
+    while (w.nextNode()) {
+      const t = w.currentNode;
+      if (!norm(t.data) || skip(t)) continue;
+      const r = document.createRange(); r.selectNodeContents(t);
+      for (const rc of r.getClientRects()) if (x >= rc.left - 2 && x <= rc.right + 2 && y >= rc.top - 2 && y <= rc.bottom + 2) return t;
+      if (!best) best = t;
+    }
+    return best;
+  }
+  function occurrence(node) {
+    const key = norm(node.data); let k = 0;
+    const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    while (w.nextNode()) { if (w.currentNode === node) return k; if (norm(w.currentNode.data) === key) k++; }
+    return k;
+  }
+  function hasOwnText(el) { for (const c of el.childNodes) if (c.nodeType === 3 && norm(c.data)) return true; return false; }
+
+  window.addEventListener('mouseover', (e) => {
+    if (!editing) return;
+    ensureStyle();
+    let el = e.target;
+    while (el && el.nodeType === 1 && !hasOwnText(el)) el = el.parentElement;
+    if (hoverEl && hoverEl !== el) hoverEl.classList.remove('__tfx-hover');
+    hoverEl = el && el.nodeType === 1 && el !== document.body ? el : null;
+    if (hoverEl) hoverEl.classList.add('__tfx-hover');
+  }, true);
+  const block = (e) => { if (editing) { e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation(); } };
+  ['mousedown', 'mouseup', 'pointerdown', 'pointerup', 'dblclick', 'submit', 'auxclick', 'touchstart', 'touchend'].forEach(t => window.addEventListener(t, block, { capture: true, passive: false }));
+  window.addEventListener('click', (e) => {
+    if (!editing) {
+      // keep the person inside the editor: links open in a new tab
+      const a = e.target.closest && e.target.closest('a[href]');
+      if (a && !a.getAttribute('href').startsWith('#')) { e.preventDefault(); window.open(a.href, '_blank', 'noopener'); }
+      return;
+    }
+    block(e);
+    const n = textNodeAt(e.clientX, e.clientY, e.target.nodeType === 1 ? e.target : document.body);
+    if (!n) return;
+    let id = nodes.indexOf(n); if (id < 0) { nodes.push(n); id = nodes.length - 1; }
+    parent.postMessage({ __tfx: 'pick', id, text: n.data, occ: occurrence(n) }, '*');
+  }, true);
+  window.addEventListener('message', (e) => {
+    const m = e.data; if (!m || !m.__tfx || e.source !== parent) return;
+    if (m.__tfx === 'mode') {
+      editing = m.edit;
+      if (!editing && hoverEl) { hoverEl.classList.remove('__tfx-hover'); hoverEl = null; }
+    }
+    if (m.__tfx === 'set') {
+      const n = nodes[m.id]; if (!n) return;
+      const lead = n.data.match(/^\s*/)[0], trail = n.data.match(/\s*$/)[0];
+      n.data = m.text ? lead + m.text + trail : '';
+      ensureStyle();
+      const pe = n.parentElement;
+      if (pe) {
+        pe.classList.toggle('__tfx-done', !m.reverted);
+        pe.style.display = (!m.text && !norm(pe.textContent) && pe.tagName === 'LI') ? 'none' : '';
+      }
+    }
+    if (m.__tfx === 'scroll') parent.postMessage({ __tfx: 'scroll', y: scrollY }, '*');
+    if (m.__tfx === 'scrollTo') {
+      let tries = 0;
+      const go = () => { scrollTo(0, m.y); if (Math.abs(scrollY - m.y) > 5 && tries++ < 40) setTimeout(go, 150); };
+      go();
+    }
+  });
+  const ready = () => {
+    if (document.getElementById('__bundler_loading')) return setTimeout(ready, 200);
+    parent.postMessage({ __tfx: 'ready' }, '*');
+  };
+  document.addEventListener('DOMContentLoaded', () => setTimeout(ready, 300));
+}
+
+function showFrame(full, scrollY) {
+  $('loadingCover').hidden = false;
+  const agent = '<script>(' + frameAgent.toString() + ')();<' + '/script>';
+  const hi = full.search(/<head[^>]*>/i);
+  let page;
+  if (hi >= 0) { const he = full.indexOf('>', hi) + 1; page = full.slice(0, he) + agent + full.slice(he); }
+  else page = agent + full;
+  if (frameUrl) URL.revokeObjectURL(frameUrl);
+  frameUrl = URL.createObjectURL(new Blob([page], { type: 'text/html;charset=utf-8' }));
+  showFrame.pendingScroll = scrollY || 0;
+  $('frame').src = frameUrl;
+}
+function post(msg) { const w = $('frame').contentWindow; if (w) w.postMessage(msg, '*'); }
+
+window.addEventListener('message', (e) => {
+  if (e.source !== $('frame').contentWindow) return;
+  const m = e.data; if (!m || !m.__tfx) return;
+  if (m.__tfx === 'ready') {
+    $('loadingCover').hidden = true;
+    post({ __tfx: 'mode', edit: editMode });
+    if (showFrame.pendingScroll) post({ __tfx: 'scrollTo', y: showFrame.pendingScroll });
+  }
+  if (m.__tfx === 'pick') openEditor(m);
+  if (m.__tfx === 'scroll' && showFrame.onScroll) showFrame.onScroll(m.y);
+});
+$('frame').addEventListener('load', () => setTimeout(() => { $('loadingCover').hidden = true; }, 8000));
+
+function setMode(edit) {
+  editMode = edit;
+  $('modeEdit').classList.toggle('on', edit);
+  $('modeUse').classList.toggle('on', !edit);
+  const h = $('helpline');
+  h.hidden = false;
+  h.classList.toggle('use', !edit);
+  h.textContent = edit
+    ? '✏️ 直したい文字をクリックしてね。「くわしく見る」などの中の文字は、「👆 ページを操作」で開いてから「✏️ 文字を直す」に戻すと直せます。'
+    : '👆 いまはふつうにページを操作できます（ボタンを押して中を開くなど）。直すときは「✏️ 文字を直す」に戻してね。';
+  post({ __tfx: 'mode', edit });
+}
+$('modeEdit').onclick = () => setMode(true);
+$('modeUse').onclick = () => setMode(false);
+
+/* ================= edit dialog ================= */
+function findItem(text, occ) {
+  const t = norm(text);
+  const cands = items.filter(it => !it.deleted && (norm(it.value) === t || norm(it.orig) === t));
+  if (!cands.length) return null;
+  return cands[Math.min(occ, cands.length - 1)];
+}
+function openEditor(m) {
+  const it = findItem(m.text, m.occ);
+  const dlg = $('dialog');
+  if (!it) {
+    dlg.innerHTML = `<h2>ここはこのツールでは直せない文字みたい</h2>
+      <p class="note">「${esc(norm(m.text).slice(0, 80))}」<br>
+      応援メッセージ（スプレッドシートから読み込んでいる文字）や、自動で数字が入る部分などは、ここでは直せません。ほかの文字はクリックで直せます＾＾</p>
+      <div class="actions"><span class="spacer"></span><button class="primary" id="dlgClose">わかった</button></div>`;
+    $('veil').hidden = false;
+    $('dlgClose').onclick = closeDialog; $('dlgClose').focus();
+    return;
+  }
+  const isList = it.kind === 'js' && it.canRemove;
+  dlg.innerHTML = `<h2>✏️ 文字を直す</h2>
+    <textarea id="dlgText"></textarea>
+    <div class="orig" id="dlgOrig"></div>
+    <div class="actions">
+      <button id="dlgDel">🗑 この${isList ? '行' : '文字'}を消す</button>
+      <button id="dlgRevert" ${it.value !== it.orig ? '' : 'hidden'}>↩ もとに戻す</button>
+      <span class="spacer"></span>
+      <button id="dlgCancel">やめる</button>
+      <button class="primary" id="dlgOk">これでOK</button>
+    </div>
+    <p class="note">${it.hasVar ? '※ {{ … }} の部分は自動で入る文字なので、そのまま残してね。<br>' : ''}Enter で決定、Shift + Enter で改行です。</p>`;
+  const ta = $('dlgText');
+  ta.value = it.value;
+  $('dlgOrig').textContent = it.value !== it.orig ? 'もとの文字：' + it.orig : '';
+  $('veil').hidden = false;
+  ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length);
+  const apply = (val, del) => {
+    if (del) it.deleted = true;
+    else { it.value = val; it.deleted = false; }
+    post({ __tfx: 'set', id: m.id, text: it.deleted ? '' : it.value, reverted: !isChanged(it) });
+    if (changed().length) saved = false;
+    updateCount();
+    closeDialog();
+  };
+  ta.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); apply(ta.value, false); }
+    if (e.key === 'Escape') closeDialog();
+  });
+  $('dlgOk').onclick = () => apply(ta.value, false);
+  $('dlgCancel').onclick = closeDialog;
+  $('dlgDel').onclick = () => apply('', true);
+  $('dlgRevert').onclick = () => apply(it.orig, false);
+}
+function closeDialog() { $('veil').hidden = true; $('dialog').innerHTML = ''; }
+$('veil').addEventListener('mousedown', (e) => { if (e.target === $('veil') && !$('veil').dataset.busy) closeDialog(); });
+
+/* ================= change list ================= */
+function isChanged(it) { return it.deleted || it.value !== it.orig; }
+function changed() { return items.filter(isChanged); }
+function updateCount() {
+  const c = changed().length;
+  $('count').textContent = `変更 ${c} 件`;
+  $('btnList').disabled = !c;
+  $('btnSave').disabled = !c;
+}
+$('btnList').onclick = () => {
+  const dlg = $('dialog');
+  const list = changed();
+  let undone = false;
+  dlg.innerHTML = `<h2>変更したところ（${list.length} 件）</h2><div id="chg"></div>
+    <div class="actions"><span class="spacer"></span><button class="primary" id="dlgClose">閉じる</button></div>`;
+  const box = $('chg');
+  list.forEach(it => {
+    const row = document.createElement('div'); row.className = 'change';
+    row.innerHTML = `<div class="txt"><div class="from">${esc(it.orig)}</div><div class="to">${it.deleted ? '（消す）' : esc(it.value)}</div></div>`;
+    const b = document.createElement('button'); b.textContent = '↩ 戻す';
+    b.onclick = () => { it.deleted = false; it.value = it.orig; updateCount(); row.remove(); undone = true; };
+    row.appendChild(b); box.appendChild(row);
+  });
+  $('veil').hidden = false;
+  $('dlgClose').onclick = () => { closeDialog(); if (undone) refreshFrame(); };
+};
+function refreshFrame() {
+  const full = buildFull();
+  let done = false;
+  showFrame.onScroll = (y) => { if (done) return; done = true; showFrame.onScroll = null; showFrame(full, y); };
+  post({ __tfx: 'scroll' });
+  setTimeout(() => { if (!done) { done = true; showFrame(full, 0); } }, 800);
+}
+
+/* ================= settings (publish key) ================= */
+function openSettings(after) {
+  const dlg = $('dialog');
+  const has = !!getToken();
+  dlg.innerHTML = `<h2>⚙️ 公開のための「カギ」</h2>
+    <p class="note">ボタンひとつでサイトに公開するには、GitHubの「カギ」（トークン）を一度だけ入れておきます。
+    このパソコンのこのブラウザにだけ保存されます。カギはひろさんからもらってね。</p>
+    <div style="margin-top:12px"><input type="password" id="tokIn" placeholder="${has ? '（保存ずみ）新しいカギに変えるときだけ入力' : 'github_pat_… ではじまる文字'}" autocomplete="off"></div>
+    <div class="err" id="tokErr"></div>
+    <div class="actions">
+      ${has ? '<button id="tokDel">カギを消す</button>' : ''}
+      <span class="spacer"></span><button id="dlgCancel">閉じる</button><button class="primary" id="tokOk">保存</button>
+    </div>
+    <p class="note" style="font-size:12px">カギの作り方（ひろさん向け）：GitHub → Settings → Developer settings → Fine-grained tokens → Generate new token。
+    Repository access で <b>${REPO}</b> だけを選び、Permissions の Contents を <b>Read and write</b> にします。</p>`;
+  $('veil').hidden = false;
+  $('dlgCancel').onclick = closeDialog;
+  if (has) $('tokDel').onclick = () => { setToken(''); toast('カギを消しました'); closeDialog(); };
+  $('tokOk').onclick = async () => {
+    const v = $('tokIn').value.trim();
+    if (!v) { closeDialog(); if (after) after(); return; }
+    $('tokErr').textContent = '確認しています…';
+    const old = getToken(); setToken(v);
+    try {
+      const r = await (await gh(`/repos/${REPO}`)).json();
+      if (!r.permissions || !r.permissions.push) throw new Error('このカギには書きこみの許可がないみたい');
+      toast('カギを保存しました＾＾'); closeDialog(); if (after) after();
+    } catch (e) { setToken(old); $('tokErr').textContent = 'このカギは使えませんでした（' + e.message + '）'; }
+  };
+}
+$('btnSettings').onclick = () => openSettings();
+
+/* ================= save / publish ================= */
+$('btnSave').onclick = () => {
+  const dlg = $('dialog');
+  const n = changed().length;
+  const canPublish = !!getToken();
+  dlg.innerHTML = `<h2>🚀 保存・公開</h2>
+    <p class="note" style="font-size:15px">変更 ${n} 件があります。</p>
+    <div class="actions" style="flex-direction:column;align-items:stretch">
+      <button class="primary big" id="svPub">🌐 サイトに公開する${canPublish ? '' : '（最初にカギの設定が必要）'}</button>
+      <button id="svDl">⬇ ファイルとして保存する（ダウンロードフォルダ）</button>
+      ${fileHandle ? '<button id="svOver">💾 開いたファイルに上書き保存</button>' : ''}
+    </div>
+    <div class="err" id="svErr"></div>
+    <div class="actions"><span class="spacer"></span><button id="dlgCancel">やめる</button></div>`;
+  $('veil').hidden = false;
+  $('dlgCancel').onclick = closeDialog;
+  $('svPub').onclick = () => canPublish ? publish() : openSettings(() => { if (getToken()) publish(); });
+  $('svDl').onclick = () => {
+    const full = buildFull();
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([full], { type: 'text/html;charset=utf-8' }));
+    a.download = doc.name;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+    afterSave(full, `ダウンロードフォルダに「${doc.name}」を保存しました。`, false);
+  };
+  if (fileHandle) $('svOver').onclick = async () => {
+    try {
+      const full = buildFull();
+      const w = await fileHandle.createWritable(); await w.write(full); await w.close();
+      afterSave(full, `「${doc.name}」に上書き保存しました。`, false);
+    } catch (e) { $('svErr').textContent = '上書きできませんでした：' + e.message; }
+  };
+};
+
+async function publish() {
+  const dlg = $('dialog');
+  const summary = changed().slice(0, 3).map(it => it.deleted ? `「${norm(it.orig).slice(0, 20)}」を削除` : `「${norm(it.value).slice(0, 20)}」に修正`).join('、');
+  dlg.innerHTML = `<h2>🌐 公開しています…</h2><p class="note" id="pubMsg">準備中…</p><div class="err" id="pubErr"></div>
+    <div class="actions" id="pubAct" hidden><span class="spacer"></span><button id="dlgCancel">閉じる</button></div>`;
+  $('veil').hidden = false; $('veil').dataset.busy = '1';
+  const say = (t) => { $('pubMsg').textContent = t; };
+  try {
+    const full = buildFull();
+    say('サイトの最新の状態を確認しています…');
+    const ref = await (await gh(`/repos/${REPO}/git/ref/heads/${BRANCH}`)).json();
+    const headSha = ref.object.sha;
+    const commit = await (await gh(`/repos/${REPO}/git/commits/${headSha}`)).json();
+    if (doc.fromGithub && doc.baseSha) {
+      let remote = null;
+      try { remote = await remoteFileSha(doc.name); } catch (e) {}
+      if (remote && remote !== doc.baseSha &&
+          !confirm('このツールで開いたあとに、だれかがサイトを更新したみたいです。\nこのまま公開すると、その更新は消えてしまいます。それでも公開しますか？\n（「キャンセル」を押して、変更をメモしてから開き直すのがおすすめです）')) {
+        throw new Error('公開をやめました');
+      }
+    }
+    say('ファイルを送っています…（9MBくらいあるので少し待ってね）');
+    const blob = await (await gh(`/repos/${REPO}/git/blobs`, { method: 'POST',
+      body: JSON.stringify({ content: bytesToBase64(new TextEncoder().encode(full)), encoding: 'base64' }) })).json();
+    say('まとめています…');
+    const tree = await (await gh(`/repos/${REPO}/git/trees`, { method: 'POST',
+      body: JSON.stringify({ base_tree: commit.tree.sha, tree: [{ path: doc.name, mode: '100644', type: 'blob', sha: blob.sha }] }) })).json();
+    const newCommit = await (await gh(`/repos/${REPO}/git/commits`, { method: 'POST',
+      body: JSON.stringify({ message: `${doc.name} の文字を修正（${changed().length}件）: ${summary}`.slice(0, 200), tree: tree.sha, parents: [headSha] }) })).json();
+    say('公開しています…');
+    await gh(`/repos/${REPO}/git/refs/heads/${BRANCH}`, { method: 'PATCH', body: JSON.stringify({ sha: newCommit.sha }) });
+    delete $('veil').dataset.busy;
+    doc.fromGithub = true;
+    afterSave(full, '', true);
+  } catch (e) {
+    delete $('veil').dataset.busy;
+    $('dialog').querySelector('h2').textContent = '公開できませんでした；；';
+    say('');
+    $('pubErr').textContent = (e.status === 401 || e.status === 403 || e.status === 404)
+      ? 'カギが使えないみたいです（' + e.message + '）。⚙️ からカギを入れ直してね。'
+      : e.message + '\n「ファイルとして保存する」で保存しておくと安心です。';
+    $('pubAct').hidden = false; $('dlgCancel').onclick = closeDialog;
+  }
+}
+
+function afterSave(full, msg, published) {
+  saved = true;
+  const name = doc.name, handle = fileHandle, fromGithub = doc.fromGithub;
+  const d = parseDoc(full);
+  d.name = name; d.fromGithub = fromGithub; d.baseSha = null;
+  gitBlobSha(full).then(s => { d.baseSha = s; });
+  doc = d;
+  items = extract(d.html);
+  fileHandle = handle;
+  updateCount();
+  const dlg = $('dialog');
+  if (published) {
+    dlg.innerHTML = `<h2>🎉 公開しました＾＾</h2>
+      <p class="note" style="font-size:15px">1〜2分でサイトに反映されます。反映されたら、ページを開いて確認してみてね。</p>
+      <div class="actions"><a class="btn primary" href="${SITE}${encodeURIComponent(name)}" target="_blank" rel="noopener">サイトを見る ↗</a>
+        <span class="spacer"></span><button id="dlgClose">閉じて続ける</button></div>`;
+  } else {
+    dlg.innerHTML = `<h2>✅ 保存できました＾＾</h2>
+      <p class="note" style="font-size:15px">${esc(msg)}</p>
+      <p class="note" style="font-size:15px"><b>このファイルをサイトに公開するには：</b></p>
+      <ol class="steps">
+        <li>下の「GitHubを開く」を押す</li>
+        <li>保存した「${esc(name)}」をその画面にドラッグ＆ドロップ</li>
+        <li>いちばん下の緑の「Commit changes」を押す</li>
+      </ol>
+      <div class="actions"><a class="btn primary" href="${UPLOAD_URL}" target="_blank" rel="noopener">GitHubを開く ↗</a>
+        <span class="spacer"></span><button id="dlgClose">閉じて続ける</button></div>`;
+  }
+  $('veil').hidden = false;
+  $('dlgClose').onclick = closeDialog;
+  refreshFrame();
+}
+
+/* ================= source parsing ================= */
+const VOID = new Set('area base br col embed hr img input link meta param source track wbr'.split(' '));
+const SKIP_TEXT_IN = new Set(['style', 'title', 'textarea']);
+const decoder = document.createElement('textarea');
+function decodeEntities(s) { if (!s.includes('&')) return s; decoder.innerHTML = s; return decoder.value; }
+function encodeEntities(s) { return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+const HAS_LETTER = /[^\s{}.,:;!?・／\/|()（）\-–—_=+*#%'"`〜~]/;
+
+function extract(html) {
+  const out = [];
+  const stack = [];
+  let i = 0; const n = html.length;
+  const lower = html.toLowerCase();
+  while (i < n) {
+    const lt = html.indexOf('<', i);
+    const textEnd = lt === -1 ? n : lt;
+    if (textEnd > i) addText(i, textEnd);
+    if (lt === -1) break;
+    if (html.startsWith('<!--', lt)) { const e = html.indexOf('-->', lt + 4); i = e === -1 ? n : e + 3; continue; }
+    if (/^<[!?]/.test(html.slice(lt, lt + 2))) { const e = html.indexOf('>', lt); i = e === -1 ? n : e + 1; continue; }
+    let j = lt + 1, q = null;
+    while (j < n) {
+      const c = html[j];
+      if (q) { if (c === q) q = null; }
+      else if (c === '"' || c === "'") q = c;
+      else if (c === '>') break;
+      j++;
+    }
+    const tag = html.slice(lt, j + 1);
+    i = j + 1;
+    const tm = /^<\/?\s*([a-zA-Z][\w:-]*)/.exec(tag);
+    if (!tm) continue;
+    const name = tm[1].toLowerCase();
+    if (tag[1] === '/') {
+      for (let k = stack.length - 1; k >= 0; k--) if (stack[k] === name) { stack.length = k; break; }
+      continue;
+    }
+    if (name === 'script' || name === 'style') {
+      const close = lower.indexOf('</' + name, i);
+      const end = close === -1 ? n : close;
+      if (name === 'script' && !/\ssrc\s*=/.test(tag) && !/type="__bundler/.test(tag)) addJsStrings(i, end);
+      const ce = html.indexOf('>', end);
+      i = ce === -1 ? n : ce + 1;
+      continue;
+    }
+    if (VOID.has(name) || /\/>$/.test(tag)) continue;
+    stack.push(name);
+  }
+  return out;
+
+  function addText(s, e) {
+    if (stack.some(t => SKIP_TEXT_IN.has(t))) return;
+    const raw = html.slice(s, e);
+    const lead = raw.match(/^\s*/)[0].length;
+    if (lead >= raw.length) return;
+    const trail = raw.match(/\s*$/)[0].length;
+    const text = decodeEntities(raw.slice(lead, raw.length - trail));
+    if (!HAS_LETTER.test(text.replace(/\{\{[^}]*\}\}/g, ''))) return;
+    out.push({ kind: 'html', start: s + lead, end: e - trail, orig: text, value: text, deleted: false, hasVar: /\{\{/.test(text) });
+  }
+  function addJsStrings(s, e) {
+    let k = s;
+    while (k < e) {
+      const c = html[k];
+      if (c === '/' && html[k + 1] === '/') { const nl = html.indexOf('\n', k); k = nl === -1 || nl > e ? e : nl; continue; }
+      if (c === '/' && html[k + 1] === '*') { const ce = html.indexOf('*/', k + 2); k = ce === -1 || ce > e ? e : ce + 2; continue; }
+      if (c === '`') { let m = k + 1; while (m < e && html[m] !== '`') { if (html[m] === '\\') m++; m++; } k = m + 1; continue; }
+      if (c === "'" || c === '"') {
+        let m = k + 1;
+        while (m < e && html[m] !== c && html[m] !== '\n') { if (html[m] === '\\') m++; m++; }
+        if (html[m] === c) {
+          const lit = html.slice(k, m + 1);
+          let val;
+          try { val = c === '"' ? JSON.parse(lit) : JSON.parse('"' + lit.slice(1, -1).replace(/\\'/g, "'").replace(/"/g, '\\"') + '"'); }
+          catch (err) { val = null; }
+          if (val !== null && /[^\x00-\x7f]/.test(val)) {
+            const before = html.slice(s, k).replace(/\s+$/, '');
+            const after = html.slice(m + 1, e).replace(/^\s+/, '');
+            const inArray = /[\[,]$/.test(before) && /^[,\]]/.test(after);
+            out.push({ kind: 'js', quote: c, start: k, end: m + 1, orig: val, value: val, deleted: false, canRemove: inArray });
+          }
+        }
+        k = m + 1; continue;
+      }
+      k++;
+    }
+  }
+}
+
+/* ================= building the saved file ================= */
+function jsLiteral(val, quote) {
+  let s = JSON.stringify(val).slice(1, -1);
+  if (quote === "'") s = s.replace(/\\"/g, '"').replace(/'/g, "\\'");
+  return quote + s + quote;
+}
+function buildHtml() {
+  let html = doc.html;
+  const edits = changed().sort((a, b) => b.start - a.start);
+  for (const it of edits) {
+    let s = it.start, e = it.end, rep;
+    if (it.kind === 'html') rep = it.deleted ? '' : encodeEntities(it.value);
+    else if (it.deleted && it.canRemove) {
+      const ma = html.slice(e).match(/^\s*,[ \t]*/);
+      if (ma) e += ma[0].length;
+      else { const mb = html.slice(0, s).match(/,\s*$/); if (mb) s -= mb[0].length; }
+      rep = '';
+    } else rep = jsLiteral(it.deleted ? '' : it.value, it.quote);
+    html = html.slice(0, s) + rep + html.slice(e);
+  }
+  return html;
+}
+function buildFull() {
+  const html = buildHtml();
+  if (!doc.bundled) return html;
+  const json = JSON.stringify(html).replace(/<\//g, '<\\u002F');
+  return doc.full.slice(0, doc.tplStart) + json + doc.full.slice(doc.tplEnd);
+}
+</script>
+</body>
+</html>
